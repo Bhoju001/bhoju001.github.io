@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sky Flap - Free Online Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background: linear-gradient(180deg, #87CEEB 0%, #E0F7FA 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    #game-container {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      height: 100vh;
+      max-height: 700px;
+      background: #70c5ce;
+      overflow: hidden;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+      border-radius: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(to bottom, #4EC0CA 0%, #4EC0CA 70%, #DED895 70%, #DED895 100%);
+    }
+    #ui {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #score {
+      position: absolute;
+      top: 30px;
+      width: 100%;
+      text-align: center;
+      font-size: 48px;
+      font-weight: 800;
+      color: white;
+      text-shadow: 3px 3px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+      letter-spacing: 2px;
+    }
+    #start-screen, #game-over {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.55);
+      pointer-events: auto;
+      z-index: 20;
+    }
+    #game-over { display: none; }
+    .title {
+      font-size: 42px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 4px 4px 0 #E74C3C, 8px 8px 0 rgba(0,0,0,0.2);
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+    .subtitle {
+      font-size: 18px;
+      color: #f1c40f;
+      margin-bottom: 30px;
+      text-shadow: 1px 1px 2px #000;
+    }
+    .btn {
+      background: linear-gradient(180deg, #2ecc71, #27ae60);
+      color: white;
+      border: none;
+      padding: 16px 40px;
+      font-size: 20px;
+      font-weight: 700;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #1e8449, 0 8px 15px rgba(0,0,0,0.3);
+      transition: all 0.1s;
+      margin: 8px;
+      pointer-events: auto;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #1e8449, 0 4px 8px rgba(0,0,0,0.3);
+    }
+    .btn-subscribe {
+      background: linear-gradient(180deg, #f1c40f, #f39c12);
+      box-shadow: 0 6px 0 #d68910, 0 8px 15px rgba(0,0,0,0.3);
+      font-size: 16px;
+      padding: 14px 28px;
+    }
+    .btn-subscribe:active {
+      box-shadow: 0 2px 0 #d68910, 0 4px 8px rgba(0,0,0,0.3);
+    }
+    #final-score, #best-score {
+      font-size: 28px;
+      color: white;
+      margin: 8px 0;
+      text-shadow: 2px 2px 0 #000;
+    }
+    #best-score { color: #f1c40f; }
+    /* Mock Banner Ad */
+    #ad-banner {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 60px;
+      background: linear-gradient(90deg, #2c3e50, #34495e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ecf0f1;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 15;
+      border-top: 2px solid #1a252f;
+      pointer-events: auto;
+    }
+    #ad-banner.hidden { display: none; }
+    #ad-banner span {
+      background: #e74c3c;
+      padding: 4px 10px;
+      border-radius: 4px;
+      margin-right: 10px;
+      font-size: 11px;
+    }
+    /* Mock Interstitial */
+    #interstitial {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      pointer-events: auto;
+      color: white;
+      text-align: center;
+      padding: 20px;
+    }
+    #interstitial h2 {
+      font-size: 28px;
+      margin-bottom: 15px;
+      color: #f1c40f;
+    }
+    #interstitial p {
+      font-size: 16px;
+      margin-bottom: 25px;
+      opacity: 0.9;
+      max-width: 280px;
+      line-height: 1.5;
+    }
+    #skip-ad {
+      background: #7f8c8d;
+      color: white;
+      border: none;
+      padding: 12px 30px;
+      font-size: 16px;
+      border-radius: 30px;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+    #countdown {
+      font-size: 14px;
+      color: #bdc3c7;
+      margin-top: 10px;
+    }
+    .ad-label {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      font-size: 11px;
+      color: #95a5a6;
+      background: rgba(0,0,0,0.4);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game"></canvas>
+    
+    <div id="ui">
+      <div id="score">0</div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen">
+      <div class="title">SKY FLAP</div>
+      <div class="subtitle">Tap to Fly • Most Addictive</div>
+      <button class="btn" id="start-btn">PLAY</button>
+      <button class="btn btn-subscribe" id="subscribe-btn">REMOVE ADS • $2.99</button>
+      <div style="margin-top:20px;color:#ecf0f1;font-size:13px;opacity:0.8;">
+        High Score: <span id="start-high">0</span>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over">
+      <div class="title" style="font-size:36px;">GAME OVER</div>
+      <div id="final-score">Score: 0</div>
+      <div id="best-score">Best: 0</div>
+      <button class="btn" id="restart-btn">PLAY AGAIN</button>
+      <button class="btn btn-subscribe" id="subscribe-btn2">REMOVE ADS • $2.99</button>
+    </div>
+
+    <!-- Mock Banner -->
+    <div id="ad-banner">
+      <span>AD</span>
+      Play more games • Install now
+    </div>
+
+    <!-- Mock Interstitial -->
+    <div id="interstitial">
+      <div class="ad-label">Advertisement</div>
+      <h2>🎮 Special Offer!</h2>
+      <p>Download the full version and unlock exclusive skins & levels!</p>
+      <div style="width:200px;height:120px;background:#2c3e50;border-radius:12px;display:flex;align-items:center;justify-content:center;margin:15px 0;font-size:40px;">
+        🚀
+      </div>
+      <button id="skip-ad">Skip Ad</button>
+      <div id="countdown">Skip in 3...</div>
+    </div>
+  </div>
+
+  <script>
+    // ============== GAME VARIABLES ==============
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over');
+    const finalScoreEl = document.getElementById('final-score');
+    const bestScoreEl = document.getElementById('best-score');
+    const startHighEl = document.getElementById('start-high');
+    const adBanner = document.getElementById('ad-banner');
+    const interstitial = document.getElementById('interstitial');
+    const skipAdBtn = document.getElementById('skip-ad');
+    const countdownEl = document.getElementById('countdown');
+
+    let width, height;
+    let bird, pipes, score, highScore, frame, gameState;
+    let gravity = 0.45;
+    let jump = -7.8;
+    let pipeGap = 160;
+    let pipeWidth = 60;
+    let speed = 2.8;
+    let adsRemoved = false;
+
+    // Load saved data
+    highScore = parseInt(localStorage.getItem('skyflap_high') || '0');
+    adsRemoved = localStorage.getItem('skyflap_ads') === 'true';
+    startHighEl.textContent = highScore;
+
+    if (adsRemoved) {
+      adBanner.classList.add('hidden');
+      document.getElementById('subscribe-btn').style.display = 'none';
+      document.getElementById('subscribe-btn2').style.display = 'none';
+    }
+
+    // Resize canvas
+    function resize() {
+      const container = document.getElementById('game-container');
+      width = container.clientWidth;
+      height = container.clientHeight;
+      canvas.width = width;
+      canvas.height = height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ============== BIRD ==============
+    function createBird() {
+      return {
+        x: width * 0.25,
+        y: height / 2,
+        vy: 0,
+        radius: 16,
+        rotation: 0
+      };
+    }
+
+    // ============== PIPES ==============
+    function createPipe() {
+      const minTop = 80;
+      const maxTop = height - pipeGap - 120;
+      const topHeight = Math.random() * (maxTop - minTop) + minTop;
+      return {
+        x: width + 20,
+        top: topHeight,
+        bottom: topHeight + pipeGap,
+        scored: false
+      };
+    }
+
+    // ============== DRAWING ==============
+    function drawBird() {
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      ctx.rotate(bird.rotation);
+
+      // Body
+      ctx.fillStyle = '#F1C40F';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wing
+      ctx.fillStyle = '#E67E22';
+      ctx.beginPath();
+      ctx.ellipse(-4, 2, 10, 7, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(8, -4, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(10, -4, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Beak
+      ctx.fillStyle = '#E74C3C';
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.lineTo(26, -3);
+      ctx.lineTo(26, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawPipes() {
+      pipes.forEach(p => {
+        // Top pipe
+        ctx.fillStyle = '#2ECC71';
+        ctx.fillRect(p.x, 0, pipeWidth, p.top);
+        ctx.fillStyle = '#27AE60';
+        ctx.fillRect(p.x - 4, p.top - 24, pipeWidth + 8, 24);
+
+        // Bottom pipe
+        ctx.fillStyle = '#2ECC71';
+        ctx.fillRect(p.x, p.bottom, pipeWidth, height - p.bottom);
+        ctx.fillStyle = '#27AE60';
+        ctx.fillRect(p.x - 4, p.bottom, pipeWidth + 8, 24);
+
+        // Pipe highlights
+        ctx.fillStyle = 'rgba(255,255,255,0.15)';
+        ctx.fillRect(p.x + 6, 0, 8, p.top);
+        ctx.fillRect(p.x + 6, p.bottom, 8, height - p.bottom);
+      });
+    }
+
+    function drawGround() {
+      ctx.fillStyle = '#DED895';
+      ctx.fillRect(0, height - 80, width, 80);
+      ctx.fillStyle = '#C9B86A';
+      for (let i = 0; i < width; i += 30) {
+        ctx.fillRect(i - (frame * speed * 0.5) % 30, height - 80, 15, 8);
+      }
+    }
+
+    function drawBackground() {
+      // Clouds
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      const cloudY = [60, 120, 90];
+      for (let i = 0; i < 3; i++) {
+        const cx = ((frame * 0.3 + i * 180) % (width + 100)) - 50;
+        ctx.beginPath();
+        ctx.arc(cx, cloudY[i], 25, 0, Math.PI * 2);
+        ctx.arc(cx + 25, cloudY[i] - 8, 22, 0, Math.PI * 2);
+        ctx.arc(cx + 50, cloudY[i], 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ============== GAME LOGIC ==============
+    function resetGame() {
+      bird = createBird();
+      pipes = [createPipe()];
+      score = 0;
+      frame = 0;
+      speed = 2.8;
+      pipeGap = 160;
+      scoreEl.textContent = '0';
+      gameState = 'playing';
+      startScreen.style.display = 'none';
+      gameOverScreen.style.display = 'none';
+      interstitial.style.display = 'none';
+    }
+
+    function flap() {
+      if (gameState === 'playing') {
+        bird.vy = jump;
+      } else if (gameState === 'ready') {
+        resetGame();
+      }
+    }
+
+    function update() {
+      if (gameState !== 'playing') return;
+
+      frame++;
+      bird.vy += gravity;
+      bird.y += bird.vy;
+      bird.rotation = Math.min(Math.PI / 4, Math.max(-Math.PI / 6, bird.vy * 0.08));
+
+      // Move pipes
+      pipes.forEach(p => p.x -= speed);
+
+      // Add new pipe
+      if (pipes[pipes.length - 1].x < width - 220) {
+        pipes.push(createPipe());
+      }
+
+      // Remove off-screen pipes
+      if (pipes[0].x + pipeWidth < 0) {
+        pipes.shift();
+      }
+
+      // Score
+      pipes.forEach(p => {
+        if (!p.scored && p.x + pipeWidth < bird.x) {
+          p.scored = true;
+          score++;
+          scoreEl.textContent = score;
+          // Increase difficulty
+          if (score % 5 === 0) {
+            speed = Math.min(5.5, speed + 0.15);
+            pipeGap = Math.max(120, pipeGap - 4);
+          }
+        }
+      });
+
+      // Collisions
+      // Ground / Ceiling
+      if (bird.y + bird.radius > height - 80 || bird.y - bird.radius < 0) {
+        endGame();
+        return;
+      }
+
+      // Pipes
+      for (let p of pipes) {
+        if (bird.x + bird.radius > p.x && bird.x - bird.radius < p.x + pipeWidth) {
+          if (bird.y - bird.radius < p.top || bird.y + bird.radius > p.bottom) {
+            endGame();
+            return;
+          }
+        }
+      }
+    }
+
+    function endGame() {
+      gameState = 'over';
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('skyflap_high', highScore);
+      }
+      finalScoreEl.textContent = 'Score: ' + score;
+      bestScoreEl.textContent = 'Best: ' + highScore;
+
+      // Show interstitial mock ad if ads not removed
+      if (!adsRemoved) {
+        showInterstitial(() => {
+          gameOverScreen.style.display = 'flex';
+        });
+      } else {
+        gameOverScreen.style.display = 'flex';
+      }
+    }
+
+    function showInterstitial(callback) {
+      interstitial.style.display = 'flex';
+      let timeLeft = 3;
+      countdownEl.textContent = 'Skip in ' + timeLeft + '...';
+      skipAdBtn.disabled = true;
+      skipAdBtn.style.opacity = '0.5';
+
+      const timer = setInterval(() => {
+        timeLeft--;
+        if (timeLeft > 0) {
+          countdownEl.textContent = 'Skip in ' + timeLeft + '...';
+        } else {
+          clearInterval(timer);
+          countdownEl.textContent = 'You can skip now';
+          skipAdBtn.disabled = false;
+          skipAdBtn.style.opacity = '1';
+        }
+      }, 1000);
+
+      skipAdBtn.onclick = () => {
+        clearInterval(timer);
+        interstitial.style.display = 'none';
+        callback();
+      };
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+      drawBackground();
+      drawPipes();
+      drawGround();
+      if (bird) drawBird();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // ============== CONTROLS ==============
+    function handleInput(e) {
+      e.preventDefault();
+      flap();
+    }
+
+    canvas.addEventListener('mousedown', handleInput);
+    canvas.addEventListener('touchstart', handleInput, { passive: false });
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        flap();
+      }
+    });
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      resetGame();
+    });
+
+    document.getElementById('restart-btn').addEventListener('click', () => {
+      resetGame();
+    });
+
+    // Subscribe buttons (mock)
+    function handleSubscribe() {
+      if (confirm('This is a DEMO.\n\nIn a real app this would open Google Play / App Store subscription.\n\nFor this demo, ads will be removed on this device.')) {
+        adsRemoved = true;
+        localStorage.setItem('skyflap_ads', 'true');
+        adBanner.classList.add('hidden');
+        document.getElementById('subscribe-btn').style.display = 'none';
+        document.getElementById('subscribe-btn2').style.display = 'none';
+        alert('Ads removed! (Demo mode - only on this browser)');
+      }
+    }
+
+    document.getElementById('subscribe-btn').addEventListener('click', handleSubscribe);
+    document.getElementById('subscribe-btn2').addEventListener('click', handleSubscribe);
+
+    // Start loop
+    gameState = 'ready';
+    bird = createBird();
+    pipes = [];
+    loop();
+  </script>
+</body>
+</html>
