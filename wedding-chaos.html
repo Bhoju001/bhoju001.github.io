@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Until She Says Yes — Wedding Chaos Demo</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{display:block;width:100%;height:100%;background:#172b29}
+.hud{position:fixed;z-index:3;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.panel{background:#101827dd;border:1px solid #ffffff25;border-radius:14px;padding:9px 12px;box-shadow:0 5px 18px #0005}
+.brand{font-weight:900;font-size:14px;letter-spacing:.5px}.sub{font-size:11px;color:#c7d3dc;margin-top:2px}
+.stats{margin-left:auto;min-width:142px}.statline{display:flex;justify-content:space-between;font-size:11px;color:#f7e9c9}
+.track{height:9px;background:#ffffff20;border-radius:9px;overflow:hidden;margin-top:5px}.fill{height:100%;width:0;background:linear-gradient(90deg,#f6b73c,#f06c52);transition:width .2s}
+#toast{position:fixed;z-index:4;left:50%;top:83px;transform:translateX(-50%);background:#111c;color:#fff;border:1px solid #ffffff35;border-radius:20px;padding:9px 14px;font-size:12px;max-width:90%;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#bottom{position:fixed;z-index:3;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:end;gap:10px;pointer-events:none}
+#hint{max-width:52%;font-size:11px;line-height:1.4;color:#f4ead6;background:#101827dd;border:1px solid #ffffff25;padding:9px 11px;border-radius:12px}
+.controls{display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+button{border:1px solid #ffffff35;border-radius:13px;background:#18283ceF;color:white;font-weight:800;padding:12px 13px;font-size:12px;box-shadow:0 4px 12px #0005;touch-action:manipulation}
+button:active{transform:translateY(2px);background:#39506b}button.primary{background:#c85e3d;border-color:#f5a17d}
+#stick{position:fixed;z-index:3;bottom:20px;left:16px;width:104px;height:104px;border-radius:50%;background:#ffffff17;border:1px solid #ffffff45;display:none;touch-action:none}
+#nub{position:absolute;width:42px;height:42px;border-radius:50%;background:#ffffffa8;left:30px;top:30px}
+#overlay{position:fixed;z-index:8;inset:0;display:grid;place-items:center;background:linear-gradient(135deg,#101827ee,#1b302deF);padding:22px}
+.card{max-width:440px;width:100%;background:#17263a;border:1px solid #ffffff2c;border-radius:22px;padding:24px;box-shadow:0 20px 60px #0009}
+h1{font-size:clamp(28px,7vw,42px);line-height:1;margin:0 0 9px;color:#ffd27a}.tag{font-size:11px;letter-spacing:2px;color:#9fc4c0;font-weight:800}
+p{color:#d5dfdf;line-height:1.5;font-size:14px}.card button{width:100%;margin-top:9px;padding:15px;font-size:14px}
+#end{display:none}
+@media(min-width:760px){#stick{display:block}#hint{max-width:330px}.controls button{font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud"><div class="panel"><div class="brand">💍 UNTIL SHE SAYS YES</div><div class="sub">Wedding Chaos · playable prototype</div></div><div class="panel stats"><div class="statline"><b>CHAOS</b><b id="chaosText">0%</b></div><div class="track"><div class="fill" id="chaosFill"></div></div><div class="statline" style="margin-top:6px"><span>⏳ Ceremony</span><b id="clock">02:00</b></div></div></div>
+<div id="toast"></div>
+<div id="stick"><div id="nub"></div></div>
+<div id="bottom"><div id="hint">Move with WASD / arrow keys or the joystick. Walk near the buffet, mic or your friend and use an action.</div><div class="controls"><button id="snack">🥘 GRAB FOOD</button><button id="toss">🍛 FOOD TOSS</button><button id="mic" class="primary">🎤 MIC</button><button id="friend">📱 CALL RAHUL</button></div></div>
+<div id="overlay"><div class="card" id="intro"><div class="tag">A ONE-DAY OPEN-WORLD STORY</div><h1>UNTIL SHE<br>SAYS YES</h1><p>You're the wedding photographer. Your ex is the bride. The ceremony is getting closer, your friends are one phone call away, and the venue is full of things to interact with.</p><p><b>Demo mission:</b> explore the wedding, grab a snack, try the food-toss gag, use the microphone and call Rahul. This is a small 2D prototype—not the finished 3D game.</p><button class="primary" id="start">ENTER THE WEDDING</button></div><div class="card" id="end"><div class="tag">DEMO COMPLETE</div><h1>WHAT A WEDDING!</h1><p id="endText"></p><button id="again">PLAY AGAIN</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1,world={w:1200,h:820},cam={x:0,y:0},player={x:175,y:610,r:15,speed:210,food:false},friend={x:260,y:575},worker={x:850,y:340},bride={x:970,y:175},groom={x:1040,y:175};
+let keys={},joy={x:0,y:0},chaos=0,time=120,running=false,last=0,foodBits=[],fx=[],friendCalled=false;
+const $=id=>document.getElementById(id);
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.opacity=0,2300)}
+function addChaos(n,msg){chaos=Math.min(100,chaos+n);$('chaosText').textContent=chaos+'%';$('chaosFill').style.width=chaos+'%';toast(msg);if(chaos>=100){toast('The whole venue is buzzing! The families call for a pause.');}}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function start(){ $('overlay').style.display='none';running=true;last=performance.now();toast('Find the buffet, microphone and Rahul. Have fun!');requestAnimationFrame(loop)}
+$('start').onclick=start;$('again').onclick=()=>location.reload();
+function drawText(t,x,y,size=14,color='#fff'){ctx.font='800 '+size+'px system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillText(t,x+1,y+2);ctx.fillStyle=color;ctx.fillText(t,x,y)}
+function rect(x,y,w,h,c,r=12){ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function person(x,y,color,label,emoji){ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(x,y+13,17,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();ctx.font='17px system-ui';ctx.textAlign='center';ctx.fillText(emoji,x,y+6);drawText(label,x,y-23,10)}
+function worldDraw(){
+ctx.fillStyle='#477b5b';ctx.fillRect(0,0,world.w,world.h);
+// paths
+ctx.fillStyle='#c9ae82';ctx.fillRect(0,375,world.w,90);ctx.fillRect(420,0,100,world.h);ctx.fillRect(760,80,360,85);
+for(let i=0;i<18;i++){let x=(i*173+40)%world.w,y=(i*97+25)%world.h;ctx.fillStyle='#2f6549';ctx.beginPath();ctx.arc(x,y,22,0,7);ctx.fill();ctx.fillStyle='#57915d';ctx.beginPath();ctx.arc(x-6,y-8,15,0,7);ctx.fill()}
+ // venue
+rect(680,90,455,585,'#d8c5a2',18);rect(695,105,425,555,'#f1dfbd',12);rect(720,125,375,515,'#b99a75',8);
+ // mandap
+rect(875,125,210,112,'#e9b65c',12);for(let x=890;x<1080;x+=27){ctx.fillStyle='#b73e48';ctx.beginPath();ctx.arc(x,145,8,0,7);ctx.fill()}
+rect(915,165,130,52,'#b7474c',8);drawText('WEDDING STAGE',980,188,12);
+ // buffet
+rect(730,310,210,95,'#785b43',10);drawText('🍲  BUFFET',835,340,18);drawText('SAMOSA · SWEETS · JUICE',835,365,10,'#fff0d2');
+ // dance
+rect(965,300,125,120,'#7b5587',10);drawText('💃 DANCE',1027,345,15);drawText('FLOOR',1027,365,12);
+ // tables
+for(let i=0;i<4;i++){rect(725+(i%2)*125,475+Math.floor(i/2)*75,92,45,'#9c795b',9);ctx.fillStyle='#f5d9aa';ctx.beginPath();ctx.arc(771+(i%2)*125,497+Math.floor(i/2)*75,8,0,7);ctx.fill()}
+ // mic
+rect(995,475,90,70,'#293b50',9);drawText('🎤 MIC',1040,512,16);
+ // entrance
+rect(65,560,185,105,'#5b7890',12);drawText('ENTRANCE',157,600,14);drawText('📷 PHOTO DESK',157,625,12);
+ // lights
+for(let i=0;i<12;i++){ctx.fillStyle=['#ffd36c','#ff8d8d','#fff1bf'][i%3];ctx.beginPath();ctx.arc(700+i*35,85,4,0,7);ctx.fill()}
+ person(friend.x,friend.y,'#3d86ba','RAHUL','😎');person(worker.x,worker.y,'#d38d48','CATERER','🧑‍🍳');person(bride.x,bride.y,'#c94b65','BRIDE','👰');person(groom.x,groom.y,'#d1a34f','GROOM','🤵');
+ person(player.x,player.y,'#365c9b','YOU','📸');
+ // objective hints
+ drawText('WALK HERE',835,293,10,'#fff0b0');drawText('TRY THE MIC',1040,462,10,'#fff0b0');
+}
+function loop(now){if(!running)return;let dt=Math.min((now-last)/1000,.04);last=now;update(dt);render();requestAnimationFrame(loop)}
+function update(dt){
+let dx=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0)+joy.x,dy=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0)+joy.y;let len=Math.hypot(dx,dy)||1;
+player.x=clamp(player.x+dx/len*player.speed*dt,20,world.w-20);player.y=clamp(player.y+dy/len*player.speed*dt,20,world.h-20);
+cam.x=clamp(player.x-W/2,0,world.w-W);cam.y=clamp(player.y-H/2,0,world.h-H);
+time-=dt;if(time<0)time=0;let mm=String(Math.floor(time/60)).padStart(2,'0'),ss=String(Math.floor(time%60)).padStart(2,'0');$('clock').textContent=mm+':'+ss;
+foodBits=foodBits.filter(f=>{f.x+=f.vx*dt;f.y+=f.vy*dt;f.life-=dt;return f.life>0});
+fx=fx.filter(f=>{f.life-=dt;return f.life>0});
+if(time===0){running=false;$('overlay').style.display='grid';$('intro').style.display='none';$('end').style.display='block';$('endText').textContent='You finished the two-minute wedding demo with '+chaos+'% chaos. In the full game, your choices will affect friendships, family trust and the ending.'}
+}
+function render(){ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(-cam.x,-cam.y);worldDraw();
+for(const f of foodBits){ctx.font='20px system-ui';ctx.fillText(f.emoji,f.x,f.y)}
+for(const f of fx){ctx.globalAlpha=Math.max(0,f.life);drawText(f.text,f.x,f.y,18,'#ffe28a');ctx.globalAlpha=1}
+ctx.restore()}
+function near(x,y,d=90){return Math.hypot(player.x-x,player.y-y)<d}
+$('snack').onclick=()=>{if(near(835,355,130)){if(player.food)toast('You already picked up a snack!');else{player.food=true;toast('You grabbed a samosa. Try the FOOD TOSS button.')}}else toast('Walk closer to the buffet first.')};
+$('toss').onclick=()=>{if(!player.food){toast('Grab a snack from the buffet first.');return}if(!near(worker.x,worker.y,220)){toast('Get closer to the catering area for the silly food-toss gag.');return}player.food=false;foodBits.push({x:player.x,y:player.y, vx:(worker.x-player.x)*2,vy:(worker.y-player.y)*2,life:.55,emoji:'🥟'});fx.push({x:worker.x,y:worker.y-40,text:'SPLAT!',life:1});addChaos(12,'The caterer gets a harmless cartoon food splat! Guests gasp, then laugh.')};
+$('mic').onclick=()=>{if(near(1040,510,145)){fx.push({x:1040,y:450,text:'🎤 HELLO EVERYONE!',life:1.4});addChaos(15,'Your unexpected announcement echoes across the venue!')}else toast('Walk over to the microphone near the dance floor.')};
+$('friend').onclick=()=>{if(near(friend.x,friend.y,170)||!friendCalled){friendCalled=true;friend.x=clamp(player.x+55,20,world.w-20);friend.y=clamp(player.y+35,20,world.h-20);fx.push({x:friend.x,y:friend.y-40,text:'RAHUL IS HERE!',life:1.3});addChaos(8,'Rahul arrives: “Bro, what are we doing now?”')}else toast('Rahul is already with you!')};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
+const stick=$('stick'),nub=$('nub');let active=false;function joyMove(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,m=Math.min(34,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*m/34;joy.y=Math.sin(a)*m/34;nub.style.left=(30+joy.x*28)+'px';nub.style.top=(30+joy.y*28)+'px'}
+stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);joyMove(e)});stick.addEventListener('pointermove',e=>{if(active)joyMove(e)});function joyEnd(){active=false;joy={x:0,y:0};nub.style.left='30px';nub.style.top='30px'}stick.addEventListener('pointerup',joyEnd);stick.addEventListener('pointercancel',joyEnd);
+</script>
+</body></html>
